@@ -55,6 +55,7 @@ class RssFetcher {
         var inItem = false
         var t = ""; var l = ""; var a = ""; var dateText = ""
         var summary = ""; var content = ""; var guid = ""
+        var image = ""
 
         var event = parser.eventType
         while (event != XmlPullParser.END_DOCUMENT) {
@@ -65,6 +66,7 @@ class RssFetcher {
                             inItem = true
                             t = ""; l = ""; a = ""; dateText = ""
                             summary = ""; content = ""; guid = ""
+                            image = ""
                         }
                         "title" -> {
                             val v = parser.nextText()
@@ -83,7 +85,29 @@ class RssFetcher {
                             if (inItem) summary = parser.nextText() else channelDesc = parser.nextText()
                         }
                         "encoded", "content" -> {
-                            if (inItem) content = parser.nextText()
+                            val imageAttr = parser.getAttributeValue(null, "url")
+                            if (imageAttr != null) {
+                                // <media:content url="..."> 形式
+                                if (inItem && image.isBlank()) image = imageAttr
+                            } else if (inItem) {
+                                content = parser.nextText()
+                            }
+                        }
+                        "enclosure" -> {
+                            val url = parser.getAttributeValue(null, "url")
+                            val type = parser.getAttributeValue(null, "type") ?: ""
+                            if (inItem && !url.isNullOrBlank() &&
+                                (type.isBlank() || type.startsWith("image"))
+                            ) {
+                                if (image.isBlank()) image = url
+                            }
+                        }
+                        "thumbnail", "image" -> {
+                            if (inItem) {
+                                val url = parser.getAttributeValue(null, "url")
+                                val value = url ?: parser.nextText()
+                                if (image.isBlank() && !value.isNullOrBlank()) image = value.trim()
+                            }
                         }
                         "author", "name" -> {
                             if (inItem) a = parser.nextText()
@@ -108,7 +132,10 @@ class RssFetcher {
                                 author = a,
                                 pubDate = parseDate(dateText),
                                 summary = HtmlCleaner.stripHtml(summary),
-                                content = HtmlCleaner.stripHtml(content.ifBlank { summary })
+                                content = HtmlCleaner.stripHtml(content.ifBlank { summary }),
+                                imageUrl = image
+                                    .ifBlank { HtmlCleaner.firstImageUrl(summary) }
+                                    .ifBlank { HtmlCleaner.firstImageUrl(content) }
                             )
                         )
                     }

@@ -15,5 +15,6 @@ data class ParsedArticle(
     val author: String,
     val pubDate: Long,
     val summary: String,
-    val content: String
+    val content: String,
+    val imageUrl: String = ""
 )

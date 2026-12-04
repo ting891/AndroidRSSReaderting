@@ -58,7 +58,8 @@ class RssRepository(context: Context) {
                 author = it.author,
                 pubDate = it.pubDate,
                 summary = it.summary,
-                content = it.content
+                content = it.content,
+                imageUrl = it.imageUrl
             )
         })
         return Result.success(Unit)
@@ -92,7 +93,8 @@ class RssRepository(context: Context) {
                 author = it.author,
                 pubDate = it.pubDate,
                 summary = it.summary,
-                content = it.content
+                content = it.content,
+                imageUrl = it.imageUrl
             )
         })
         return db.feedDao().getById(feedId)
@@ -202,7 +204,9 @@ class RssRepository(context: Context) {
     companion object {
         private val DEFAULT_FEEDS = listOf(
             "https://www.people.com.cn/rss/politics.xml",
-            "https://www.solidot.org/index.rss"
+            "https://www.solidot.org/index.rss",
+            // 图文型源，便于展示封面图效果
+            "https://www.ifanr.com/feed"
         )
     }
 }

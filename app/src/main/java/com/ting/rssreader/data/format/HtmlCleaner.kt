@@ -23,4 +23,11 @@ object HtmlCleaner {
             .replace(Regex("\\s+"), " ")
             .trim()
     }
+
+    /** 取正文中第一张图片的地址，用于列表/详情的封面图 */
+    fun firstImageUrl(html: String): String {
+        val match = Regex("<img[^>]+src=[\"']([^\"']+)[\"']", RegexOption.IGNORE_CASE)
+            .find(html) ?: return ""
+        return match.groupValues[1].trim()
+    }
 }

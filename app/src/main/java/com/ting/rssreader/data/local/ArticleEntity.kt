@@ -29,6 +29,8 @@ data class ArticleEntity(
     val pubDate: Long = 0L,
     val summary: String = "",
     val content: String = "",
+    /** 文章封面图地址，来自 enclosure / media:content / 正文首个 img，可能为空 */
+    val imageUrl: String = "",
     val isRead: Boolean = false,
     val isStarred: Boolean = false
 )
