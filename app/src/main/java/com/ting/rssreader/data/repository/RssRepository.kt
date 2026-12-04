@@ -20,8 +20,8 @@ class RssRepository(context: Context) {
 
     fun observeFeeds(): Flow<List<FeedEntity>> = db.feedDao().observeAll()
 
-    fun observeArticles(feedId: Long): Flow<List<ArticleEntity>> =
-        db.articleDao().observeByFeed(feedId)
+    fun observeArticles(feedId: Long, unreadOnly: Boolean = false): Flow<List<ArticleEntity>> =
+        db.articleDao().observeByFeed(feedId, unreadOnly)
 
     fun observeArticle(id: Long): Flow<ArticleEntity?> = db.articleDao().observeById(id)
 
@@ -98,6 +98,8 @@ class RssRepository(context: Context) {
     suspend fun removeFeed(feed: FeedEntity) = db.feedDao().delete(feed)
 
     suspend fun markRead(articleId: Long) = db.articleDao().markRead(articleId)
+
+    suspend fun markAllRead(feedId: Long) = db.articleDao().markAllRead(feedId)
 
     suspend fun toggleStar(articleId: Long, starred: Boolean) =
         db.articleDao().toggleStar(articleId, starred)

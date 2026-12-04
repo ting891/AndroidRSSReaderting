@@ -9,9 +9,12 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface ArticleDao {
 
-    /** feedId = 0 表示全部 */
-    @Query("SELECT * FROM articles WHERE (:feedId = 0 OR feedId = :feedId) ORDER BY pubDate DESC, id DESC")
-    fun observeByFeed(feedId: Long): Flow<List<ArticleEntity>>
+    /** feedId = 0 表示全部；unreadOnly = true 时只返回未读 */
+    @Query(
+        "SELECT * FROM articles WHERE (:feedId = 0 OR feedId = :feedId) " +
+            "AND (:unreadOnly = 0 OR isRead = 0) ORDER BY pubDate DESC, id DESC"
+    )
+    fun observeByFeed(feedId: Long, unreadOnly: Boolean): Flow<List<ArticleEntity>>
 
     @Query("SELECT * FROM articles WHERE id = :id")
     fun observeById(id: Long): Flow<ArticleEntity?>
@@ -27,6 +30,10 @@ interface ArticleDao {
 
     @Query("UPDATE articles SET isRead = 1 WHERE id = :id")
     suspend fun markRead(id: Long)
+
+    /** feedId = 0 表示全部订阅源 */
+    @Query("UPDATE articles SET isRead = 1 WHERE (:feedId = 0 OR feedId = :feedId)")
+    suspend fun markAllRead(feedId: Long)
 
     @Query("UPDATE articles SET isStarred = :starred WHERE id = :id")
     suspend fun toggleStar(id: Long, starred: Boolean)
