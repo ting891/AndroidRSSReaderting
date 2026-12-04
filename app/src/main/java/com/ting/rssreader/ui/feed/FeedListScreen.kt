@@ -33,6 +33,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.List
@@ -191,22 +192,29 @@ fun FeedListScreen(
                 )
             }
             else -> {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(
-                        start = 16.dp, end = 16.dp, top = 10.dp, bottom = 24.dp
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                // 下拉刷新：直接重新拉取所有订阅源（离线时会给出提示）
+                PullToRefreshBox(
+                    isRefreshing = uiState.refreshing,
+                    onRefresh = { viewModel.refresh() },
+                    modifier = Modifier.fillMaxSize()
                 ) {
-                    items(uiState.articles, key = { it.id }) { article ->
-                        ArticleCardItem(
-                            article = article,
-                            onClick = {
-                                viewModel.markRead(article.id)
-                                onOpenArticle(article.id)
-                            }
-                        )
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(
+                            start = 16.dp, end = 16.dp, top = 10.dp, bottom = 24.dp
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        items(uiState.articles, key = { it.id }) { article ->
+                            ArticleCardItem(
+                                article = article,
+                                onClick = {
+                                    viewModel.markRead(article.id)
+                                    onOpenArticle(article.id)
+                                }
+                            )
+                        }
                     }
                 }
             }

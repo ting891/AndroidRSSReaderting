@@ -25,10 +25,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -72,6 +74,9 @@ fun ProfileScreen(
     val stats by viewModel.stats.collectAsState()
     val feedCount by viewModel.feedCount.collectAsState()
     val themeMode by viewModel.themeMode.collectAsState()
+    val bodySize by viewModel.bodySize.collectAsState()
+    val online by viewModel.online.collectAsState()
+    val checking by viewModel.checking.collectAsState()
     val message by viewModel.message.collectAsState()
 
     var showEditName by remember { mutableStateOf(false) }
@@ -181,6 +186,88 @@ fun ProfileScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ThemeChip("浅色", UserSettings.THEME_LIGHT, themeMode, viewModel::setThemeMode)
                     ThemeChip("深色", UserSettings.THEME_DARK, themeMode, viewModel::setThemeMode)
+                }
+            }
+        }
+
+        Spacer(Modifier.height(14.dp))
+
+        // 阅读设置：字号会同步到详情页正文
+        SectionCard(title = "阅读") {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text(
+                    "正文字号",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Medium
+                )
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SizeChip("小", 15, bodySize, viewModel::setBodySize)
+                    SizeChip("标准", 17, bodySize, viewModel::setBodySize)
+                    SizeChip("大", 19, bodySize, viewModel::setBodySize)
+                    SizeChip("特大", 21, bodySize, viewModel::setBodySize)
+                }
+                Spacer(Modifier.height(12.dp))
+                // 实时预览当前字号
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .padding(14.dp)
+                ) {
+                    Text(
+                        text = "清晨读几篇好文章，比刷十分钟短视频更值得。",
+                        fontSize = bodySize.sp,
+                        lineHeight = (bodySize * 1.7f).sp,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.height(14.dp))
+
+        // 网络：手动检测外网可达性（与首页离线横幅共用同一状态）
+        SectionCard(title = "网络") {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier.size(40.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            Icons.Default.Refresh,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("外网连接", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = if (online) "已连接 · 可拉取最新文章" else "未连接 · 仅展示离线缓存",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (online) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.error
+                        }
+                    )
+                }
+                if (checking) {
+                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                } else {
+                    TextButton(onClick = { viewModel.checkNetwork() }) { Text("检测") }
                 }
             }
         }
@@ -340,8 +427,26 @@ private fun HeaderStat(value: String, label: String, modifier: Modifier = Modifi
 }
 
 @Composable
-private fun ThemeChip(
+private fun SizeChip(
     label: String,
+    size: Int,
+    current: Int,
+    onSelect: (Int) -> Unit
+) {
+    FilterChip(
+        selected = current == size,
+        onClick = { onSelect(size) },
+        label = { Text(label) },
+        shape = RoundedCornerShape(18.dp),
+        colors = FilterChipDefaults.filterChipColors(
+            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+        )
+    )
+}
+
+@Composable
+private fun ThemeChip(    label: String,
     mode: Int,
     current: Int,
     onSelect: (Int) -> Unit

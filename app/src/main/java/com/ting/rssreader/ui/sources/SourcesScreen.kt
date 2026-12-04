@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -183,6 +184,14 @@ fun SourcesScreen(
                 }
             }
 
+            Spacer(Modifier.height(14.dp))
+
+            // 推荐订阅源：一键订阅会真实发起网络请求校验并拉取首屏文章
+            RecommendRow(
+                subscribed = uiState.sources.map { it.feed.url }.toSet(),
+                onSubscribe = { url -> viewModel.addFeed(url) }
+            )
+
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(
@@ -344,6 +353,84 @@ private fun MetaDot() {
 
 private fun formatDate(time: Long): String {
     return SimpleDateFormat("M-d HH:mm", Locale.getDefault()).format(Date(time))
+}
+
+private data class RecommendFeed(val title: String, val url: String, val desc: String)
+
+/** 内置推荐源（均已实测可访问），点「订阅」即联网拉取并落库 */
+private val RECOMMENDED_FEEDS = listOf(
+    RecommendFeed("爱范儿", "https://www.ifanr.com/feed", "科技与生活 · 图文"),
+    RecommendFeed("少数派", "https://sspai.com/feed", "效率技巧与工具"),
+    RecommendFeed("36 氪", "https://36kr.com/feed", "商业与科技快讯"),
+    RecommendFeed("阮一峰", "https://www.ruanyifeng.com/blog/atom.xml", "技术随笔 · Atom"),
+    RecommendFeed("Solidot", "https://www.solidot.org/index.rss", "开源技术社区"),
+    RecommendFeed("人民网时政", "https://www.people.com.cn/rss/politics.xml", "国内时政要闻")
+)
+
+@Composable
+private fun RecommendRow(
+    subscribed: Set<String>,
+    onSubscribe: (String) -> Unit
+) {
+    Column {
+        Text(
+            text = "推荐订阅 · 一键添加",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
+        )
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(RECOMMENDED_FEEDS, key = { it.url }) { rec ->
+                val added = subscribed.contains(rec.url)
+                Card(
+                    modifier = Modifier.width(168.dp),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                    border = BorderStroke(
+                        1.dp,
+                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                    )
+                ) {
+                    Column(modifier = Modifier.padding(14.dp)) {
+                        Text(
+                            text = rec.title,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            text = rec.desc,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        if (added) {
+                            Text(
+                                text = "已订阅",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(vertical = 6.dp)
+                            )
+                        } else {
+                            OutlinedButton(
+                                onClick = { onSubscribe(rec.url) },
+                                shape = RoundedCornerShape(16.dp),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp)
+                            ) {
+                                Text("订阅", style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 private const val OPML_FILE_NAME = "rss-subscriptions.opml"

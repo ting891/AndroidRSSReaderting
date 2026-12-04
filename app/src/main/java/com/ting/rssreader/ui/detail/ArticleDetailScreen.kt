@@ -56,8 +56,9 @@ fun ArticleDetailScreen(
 ) {
     val article by viewModel.article.collectAsState()
     val context = LocalContext.current
-    // 正文字号可调，方便不同阅读习惯；范围 13~24sp
-    var bodySize by rememberSaveable { mutableStateOf(17f) }
+    // 正文字号跟随全局阅读设置（13~24sp），A-/A+ 会把新字号写回设置
+    val bodySize by viewModel.bodySize.collectAsState()
+    val bodySizeSp = bodySize.toFloat()
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -73,10 +74,10 @@ fun ArticleDetailScreen(
                     }
                 },
                 actions = {
-                    TextButton(onClick = { bodySize = (bodySize - 1f).coerceAtLeast(13f) }) {
+                    TextButton(onClick = { viewModel.setBodySize(bodySize - 1) }) {
                         Text("A-", style = MaterialTheme.typography.labelLarge)
                     }
-                    TextButton(onClick = { bodySize = (bodySize + 1f).coerceAtMost(24f) }) {
+                    TextButton(onClick = { viewModel.setBodySize(bodySize + 1) }) {
                         Text("A+", style = MaterialTheme.typography.labelLarge)
                     }
                     article?.let { a ->
@@ -144,8 +145,8 @@ fun ArticleDetailScreen(
             Text(
                 text = current.content.ifBlank { current.summary.ifBlank { "（暂无正文，离线缓存缺失）" } },
                 style = MaterialTheme.typography.bodyLarge.copy(
-                    fontSize = bodySize.sp,
-                    lineHeight = (bodySize * 1.75f).sp
+                    fontSize = bodySizeSp.sp,
+                    lineHeight = (bodySizeSp * 1.75f).sp
                 ),
                 color = MaterialTheme.colorScheme.onSurface
             )

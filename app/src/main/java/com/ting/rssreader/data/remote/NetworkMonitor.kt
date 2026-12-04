@@ -69,12 +69,25 @@ class NetworkMonitor(context: Context) {
 
     /** 立即探测一次真实可达性，并同步更新在线状态。 */
     suspend fun probeNow(): Boolean = withContext(Dispatchers.IO) {
-        val ok = runCatching {
-            val request = Request.Builder().url(PROBE_URL).head().build()
-            client.newCall(request).execute().use { it.isSuccessful }
-        }.getOrDefault(false)
+        val ok = PROBE_URLS.firstOrNull { probe(it) } != null
         _isOnline.value = ok
         ok
+    }
+
+    /**
+     * 单地址探测：先 HEAD，若服务器不允许 HEAD（405/403）再用带 Range 的 GET 兜底，
+     * 避免「站点可用但拦 HEAD」被误判成离线。
+     */
+    private fun probe(url: String): Boolean {
+        val headOk = runCatching {
+            client.newCall(Request.Builder().url(url).head().build()).execute().use { it.isSuccessful }
+        }.getOrDefault(false)
+        if (headOk) return true
+        return runCatching {
+            client.newCall(
+                Request.Builder().url(url).header("Range", "bytes=0-1023").get().build()
+            ).execute().use { it.isSuccessful }
+        }.getOrDefault(false)
     }
 
     private fun hasInternetCapability(): Boolean =
@@ -82,6 +95,10 @@ class NetworkMonitor(context: Context) {
             ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
 
     private companion object {
-        const val PROBE_URL = "https://www.people.com.cn/rss/politics.xml"
+        // 两个互不相关的公网地址，任一可达即视为在线
+        val PROBE_URLS = listOf(
+            "https://www.people.com.cn/rss/politics.xml",
+            "https://www.solidot.org/index.rss"
+        )
     }
 }

@@ -18,9 +18,26 @@ class ProfileViewModel(app: Application) : AndroidViewModel(app) {
 
     private val repo = (app as RssApp).repository
     private val settings = (app as RssApp).settings
+    private val networkMonitor = (app as RssApp).networkMonitor
+
+    /** 真实外网可达性，与首页横幅同源 */
+    val online: StateFlow<Boolean> = networkMonitor.isOnline
 
     val nickname: StateFlow<String> = settings.nickname
     val themeMode: StateFlow<Int> = settings.themeMode
+    val bodySize: StateFlow<Int> = settings.bodySize
+
+    fun setBodySize(size: Int) = settings.setBodySize(size)
+
+    /** 手动检测外网：依次尝试两个探测地址，结果同时驱动首页的离线横幅 */
+    fun checkNetwork() {
+        viewModelScope.launch {
+            _checking.value = true
+            val ok = networkMonitor.probeNow()
+            _checking.value = false
+            _message.value = if (ok) "网络正常，可以拉取最新文章" else "当前无法连接外网，仅展示离线缓存"
+        }
+    }
 
     val stats: StateFlow<OverallStat> = repo.observeOverallStats()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), OverallStat())
@@ -31,6 +48,9 @@ class ProfileViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
+
+    private val _checking = MutableStateFlow(false)
+    val checking: StateFlow<Boolean> = _checking.asStateFlow()
 
     fun setNickname(value: String) = settings.setNickname(value)
 

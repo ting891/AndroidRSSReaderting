@@ -23,6 +23,10 @@ class UserSettings(context: Context) {
     private val _themeMode = MutableStateFlow(prefs.getInt(KEY_THEME, THEME_SYSTEM))
     val themeMode: StateFlow<Int> = _themeMode.asStateFlow()
 
+    /** 正文字号（sp），详情页与「我的」页共用，改一次处处生效 */
+    private val _bodySize = MutableStateFlow(prefs.getInt(KEY_BODY_SIZE, DEFAULT_BODY_SIZE))
+    val bodySize: StateFlow<Int> = _bodySize.asStateFlow()
+
     fun setNickname(value: String) {
         val clean = value.trim().ifBlank { DEFAULT_NICKNAME }.take(12)
         prefs.edit().putString(KEY_NICKNAME, clean).apply()
@@ -34,6 +38,12 @@ class UserSettings(context: Context) {
         _themeMode.value = mode
     }
 
+    fun setBodySize(size: Int) {
+        val clean = size.coerceIn(MIN_BODY_SIZE, MAX_BODY_SIZE)
+        prefs.edit().putInt(KEY_BODY_SIZE, clean).apply()
+        _bodySize.value = clean
+    }
+
     companion object {
         const val THEME_SYSTEM = 0
         const val THEME_LIGHT = 1
@@ -41,8 +51,13 @@ class UserSettings(context: Context) {
 
         const val DEFAULT_NICKNAME = "肖婷"
 
+        const val DEFAULT_BODY_SIZE = 17
+        const val MIN_BODY_SIZE = 13
+        const val MAX_BODY_SIZE = 24
+
         private const val FILE_NAME = "user_settings"
         private const val KEY_NICKNAME = "nickname"
         private const val KEY_THEME = "theme_mode"
+        private const val KEY_BODY_SIZE = "body_size"
     }
 }
