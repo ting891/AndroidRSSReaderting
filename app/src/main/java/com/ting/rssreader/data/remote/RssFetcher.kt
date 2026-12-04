@@ -2,6 +2,7 @@ package com.ting.rssreader.data.remote
 
 import android.util.Log
 import android.util.Xml
+import com.ting.rssreader.data.format.HtmlCleaner
 import com.ting.rssreader.data.model.ParsedArticle
 import com.ting.rssreader.data.model.ParsedFeed
 import kotlinx.coroutines.Dispatchers
@@ -106,8 +107,8 @@ class RssFetcher {
                                 link = l,
                                 author = a,
                                 pubDate = parseDate(dateText),
-                                summary = summary.stripHtml(),
-                                content = (content.ifBlank { summary }).stripHtml()
+                                summary = HtmlCleaner.stripHtml(summary),
+                                content = HtmlCleaner.stripHtml(content.ifBlank { summary })
                             )
                         )
                     }
@@ -120,7 +121,7 @@ class RssFetcher {
         return ParsedFeed(
             title = channelTitle.ifBlank { "未命名订阅源" },
             siteLink = channelLink,
-            description = channelDesc.stripHtml(),
+            description = HtmlCleaner.stripHtml(channelDesc),
             articles = articles
         )
     }
@@ -146,24 +147,6 @@ class RssFetcher {
             }
         }
         return 0L
-    }
-
-    private fun String.stripHtml(): String {
-        // 反复移除 HTML 标签（含属性），再清掉未配对的尖括号
-        var s = Regex("<[^>]*>").replace(this, " ")
-        s = s.replace(Regex("[<>]"), " ")
-        val escaped = s
-            .replace("&amp;", "&")
-            .replace("&lt;", "<")
-            .replace("&gt;", ">")
-            .replace("&quot;", "\"")
-            .replace("&#39;", "'")
-            .replace("&nbsp;", " ")
-        // 中文正文使用全角引号，残留的半角双引号多为标签属性碎片，予以清除
-        return escaped
-            .replace("\"", " ")
-            .replace(Regex("\\s+"), " ")
-            .trim()
     }
 
     companion object {
