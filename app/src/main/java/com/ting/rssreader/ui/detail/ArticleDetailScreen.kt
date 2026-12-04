@@ -21,13 +21,19 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.material3.TextButton
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.ting.rssreader.ui.feed.LoadingState
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -41,6 +47,8 @@ fun ArticleDetailScreen(
 ) {
     val article by viewModel.article.collectAsState()
     val context = LocalContext.current
+    // 正文字号可调，方便不同阅读习惯；范围 13~24sp
+    var bodySize by rememberSaveable { mutableStateOf(17f) }
 
     Scaffold(
         topBar = {
@@ -52,7 +60,26 @@ fun ArticleDetailScreen(
                     }
                 },
                 actions = {
+                    TextButton(onClick = { bodySize = (bodySize - 1f).coerceAtLeast(13f) }) {
+                        Text("A-", style = MaterialTheme.typography.labelLarge)
+                    }
+                    TextButton(onClick = { bodySize = (bodySize + 1f).coerceAtMost(24f) }) {
+                        Text("A+", style = MaterialTheme.typography.labelLarge)
+                    }
                     article?.let { a ->
+                        IconButton(onClick = {
+                            val intent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_SUBJECT, a.title)
+                                putExtra(
+                                    Intent.EXTRA_TEXT,
+                                    listOf(a.title, a.link).filter { it.isNotBlank() }.joinToString("\n")
+                                )
+                            }
+                            runCatching { context.startActivity(Intent.createChooser(intent, "分享文章")) }
+                        }) {
+                            Icon(Icons.Default.Share, contentDescription = "分享")
+                        }
                         IconButton(onClick = { viewModel.toggleStar(!a.isStarred) }) {
                             Icon(
                                 Icons.Default.Star,
@@ -94,7 +121,7 @@ fun ArticleDetailScreen(
             Spacer(Modifier.height(16.dp))
             Text(
                 text = current.content.ifBlank { current.summary.ifBlank { "（暂无正文，离线缓存缺失）" } },
-                style = MaterialTheme.typography.bodyLarge
+                style = MaterialTheme.typography.bodyLarge.copy(fontSize = bodySize.sp, lineHeight = (bodySize * 1.6f).sp)
             )
             if (current.link.isNotBlank()) {
                 Spacer(Modifier.height(24.dp))
