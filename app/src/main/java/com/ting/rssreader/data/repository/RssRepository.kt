@@ -7,6 +7,7 @@ import com.ting.rssreader.data.local.AppDatabase
 import com.ting.rssreader.data.local.ArticleEntity
 import com.ting.rssreader.data.local.FeedEntity
 import com.ting.rssreader.data.local.FeedStat
+import com.ting.rssreader.data.local.OverallStat
 import com.ting.rssreader.data.model.ArticleBackup
 import com.ting.rssreader.data.model.BackupDto
 import com.ting.rssreader.data.model.FeedBackup
@@ -34,6 +35,12 @@ class RssRepository(context: Context) {
 
     fun observeStarred(): Flow<List<ArticleEntity>> =
         db.articleDao().observeStarred()
+
+    /** 个人账户页使用的全库阅读统计 */
+    fun observeOverallStats(): Flow<OverallStat> = db.articleDao().observeOverallStats()
+
+    /** 清理已读缓存，返回被删除的文章数 */
+    suspend fun clearReadCache(): Int = db.articleDao().clearReadArticles()
 
     /** 刷新指定订阅源：网络拉取 -> XML 解析 -> 落库（离线缓存） */
     suspend fun refreshFeed(feedId: Long): Result<Unit> {

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -37,8 +38,6 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -46,17 +45,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.ting.rssreader.ui.components.ArticleCardItem
+import com.ting.rssreader.ui.theme.brandGradient
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FeedListScreen(
     viewModel: FeedListViewModel,
     onOpenArticle: (Long) -> Unit,
-    onManageSources: () -> Unit,
-    onOpenStarred: () -> Unit
+    modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val unreadCount = uiState.articles.count { !it.isRead }
@@ -68,18 +69,16 @@ fun FeedListScreen(
     }
 
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
     ) {
-        Header(
-            unreadCount = unreadCount,
+        HeroHeader(
             total = uiState.articles.size,
+            unread = unreadCount,
             refreshing = uiState.refreshing,
-            onOpenStarred = onOpenStarred,
             onMarkAllRead = { viewModel.markAllRead() },
-            onManageSources = onManageSources,
             onRefresh = { viewModel.refresh() }
         )
 
@@ -187,7 +186,7 @@ fun FeedListScreen(
                     subtitle = if (uiState.unreadOnly) {
                         "取消「仅未读」筛选即可查看全部文章"
                     } else {
-                        "点击右上角刷新，或在订阅源管理中添加 RSS 链接"
+                        "点击刷新，或在「订阅源」标签页添加 RSS 链接"
                     }
                 )
             }
@@ -196,7 +195,7 @@ fun FeedListScreen(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(
-                        start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp
+                        start = 16.dp, end = 16.dp, top = 10.dp, bottom = 24.dp
                     ),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
@@ -221,68 +220,110 @@ private fun chipColors() = FilterChipDefaults.filterChipColors(
     selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
 )
 
+/** 首页渐变头图：标题 + 统计 + 全部已读 / 刷新两个快捷操作 */
 @Composable
-private fun Header(
-    unreadCount: Int,
+private fun HeroHeader(
     total: Int,
+    unread: Int,
     refreshing: Boolean,
-    onOpenStarred: () -> Unit,
     onMarkAllRead: () -> Unit,
-    onManageSources: () -> Unit,
     onRefresh: () -> Unit
 ) {
-    Row(
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 20.dp, end = 8.dp, top = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(start = 16.dp, end = 16.dp, top = 12.dp)
+            .clip(RoundedCornerShape(26.dp))
+            .background(Brush.linearGradient(brandGradient()))
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = "今日阅读",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = if (total == 0) "还没有文章，试试刷新" else "共 $total 篇 · 未读 $unreadCount 篇",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        IconButton(onClick = onOpenStarred) {
-            Icon(
-                Icons.Default.Star,
-                contentDescription = "我的收藏",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        IconButton(onClick = onMarkAllRead) {
-            Icon(
-                Icons.Default.Check,
-                contentDescription = "全部标为已读",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        IconButton(onClick = onManageSources) {
-            Icon(
-                Icons.Default.Settings,
-                contentDescription = "订阅源管理",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        IconButton(onClick = onRefresh) {
-            if (refreshing) {
-                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-            } else {
-                Icon(
-                    Icons.Default.Refresh,
-                    contentDescription = "刷新",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+        Column(modifier = Modifier.padding(18.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "今日阅读",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        text = if (total == 0) "还没有文章，刷新试试" else "共 $total 篇 · 未读 $unread 篇",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.White.copy(alpha = 0.84f)
+                    )
+                }
+                CircleAction(
+                    icon = Icons.Default.Check,
+                    description = "全部标为已读",
+                    onClick = onMarkAllRead
                 )
+                Spacer(Modifier.width(10.dp))
+                if (refreshing) {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.18f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = Color.White
+                        )
+                    }
+                } else {
+                    CircleAction(
+                        icon = Icons.Default.Refresh,
+                        description = "刷新",
+                        onClick = onRefresh
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(16.dp))
+
+            Row(modifier = Modifier.fillMaxWidth()) {
+                HeroStat("$total", "已缓存", Modifier.weight(1f))
+                HeroStat("$unread", "待读", Modifier.weight(1f))
+                HeroStat("${total - unread}", "已读", Modifier.weight(1f))
             }
         }
+    }
+}
+
+@Composable
+private fun CircleAction(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    description: String,
+    onClick: () -> Unit
+) {
+    IconButton(
+        onClick = onClick,
+        modifier = Modifier
+            .size(38.dp)
+            .clip(CircleShape)
+            .background(Color.White.copy(alpha = 0.18f))
+    ) {
+        Icon(icon, contentDescription = description, tint = Color.White, modifier = Modifier.size(18.dp))
+    }
+}
+
+@Composable
+private fun HeroStat(value: String, label: String, modifier: Modifier = Modifier) {
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            text = value,
+            color = Color.White,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = label,
+            color = Color.White.copy(alpha = 0.78f),
+            style = MaterialTheme.typography.labelSmall
+        )
     }
 }
 
@@ -303,7 +344,7 @@ fun LoadingState(modifier: Modifier = Modifier) {
 fun EmptyState(
     modifier: Modifier = Modifier,
     title: String = "暂无文章",
-    subtitle: String = "点击右上角刷新，或在订阅源管理中添加 RSS 链接"
+    subtitle: String = "点击刷新，或在「订阅源」标签页添加 RSS 链接"
 ) {
     Column(
         modifier = modifier.padding(32.dp),

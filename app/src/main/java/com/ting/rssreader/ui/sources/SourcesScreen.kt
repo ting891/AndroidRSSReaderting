@@ -3,9 +3,11 @@ package com.ting.rssreader.ui.sources
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,24 +18,26 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.runtime.Composable
@@ -44,6 +48,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -56,7 +61,7 @@ import java.util.Locale
 @Composable
 fun SourcesScreen(
     viewModel: SourcesViewModel,
-    onBack: () -> Unit
+    modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsState()
     var urlInput by remember { mutableStateOf("") }
@@ -84,40 +89,80 @@ fun SourcesScreen(
     }
 
     Scaffold(
+        modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text("订阅源管理") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
-                    }
-                }
+                title = { Text("订阅源管理", fontWeight = FontWeight.Bold) }
             )
         }
     ) { padding ->
+        val totalCount = uiState.sources.sumOf { it.total }
+        val unreadCount = uiState.sources.sumOf { it.unread }
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(16.dp)
+                .padding(horizontal = 16.dp)
         ) {
+            // 订阅概况：一眼看到订阅数、文章量、未读数
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp, bottom = 12.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(MaterialTheme.colorScheme.primaryContainer)
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "${uiState.sources.size} 个订阅源",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = "共 $totalCount 篇 · 未读 $unreadCount 篇",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                    )
+                }
+                if (uiState.working) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(20.dp),
+                        strokeWidth = 2.dp,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                }
+            }
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 OutlinedTextField(
                     value = urlInput,
                     onValueChange = { urlInput = it },
                     modifier = Modifier.weight(1f),
-                    placeholder = { Text("粘贴 RSS 链接，如 www.example.com/rss.xml") },
-                    singleLine = true
+                    placeholder = { Text("粘贴 RSS 链接") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(24.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = MaterialTheme.colorScheme.surface,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                        focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
+                    )
                 )
-                TextButton(
+                Button(
                     onClick = {
                         viewModel.addFeed(urlInput.trim())
                         urlInput = ""
-                    }
+                    },
+                    shape = RoundedCornerShape(24.dp),
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp)
                 ) {
                     Text("添加")
                 }
@@ -138,31 +183,32 @@ fun SourcesScreen(
                 }
             }
 
-            if (uiState.working) {
-                Spacer(Modifier.height(8.dp))
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-            }
-
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(
                     onClick = {
                         importLauncher.launch(arrayOf("text/xml", "application/xml", "text/plain", "*/*"))
-                    }
+                    },
+                    shape = RoundedCornerShape(20.dp)
                 ) {
                     Text("导入 OPML")
                 }
                 OutlinedButton(
                     onClick = {
                         exportLauncher.launch("${OPML_FILE_NAME}")
-                    }
+                    },
+                    shape = RoundedCornerShape(20.dp)
                 ) {
                     Text("导出 OPML")
                 }
             }
 
             Spacer(Modifier.height(8.dp))
-            OutlinedButton(onClick = { viewModel.exportBackup() }) {
+            OutlinedButton(
+                onClick = { viewModel.exportBackup() },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp)
+            ) {
                 Text("导出备份 JSON（供备份模块使用）")
             }
 
@@ -172,7 +218,9 @@ fun SourcesScreen(
                 EmptyState(Modifier.fillMaxSize())
             } else {
                 LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     items(uiState.sources, key = { it.feed.id }) { item ->
                         FeedCard(
@@ -238,14 +286,32 @@ private fun FeedCard(
                     overflow = TextOverflow.Ellipsis
                 )
                 Spacer(Modifier.height(5.dp))
-                Text(
-                    "已缓存 ${item.total} 篇 · 未读 ${item.unread} 篇" +
-                        if (item.feed.lastFetched > 0) " · 更新 ${formatDate(item.feed.lastFetched)}" else "",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "${item.total} 篇",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    MetaDot()
+                    Text(
+                        text = "未读 ${item.unread}",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = if (item.unread > 0) FontWeight.SemiBold else FontWeight.Normal,
+                        color = if (item.unread > 0) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                    )
+                    if (item.feed.lastFetched > 0) {
+                        MetaDot()
+                        Text(
+                            text = "${formatDate(item.feed.lastFetched)} 更新",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                        )
+                    }
+                }
             }
             IconButton(onClick = onRefresh) {
                 Icon(
@@ -258,11 +324,22 @@ private fun FeedCard(
                 Icon(
                     Icons.Default.Delete,
                     contentDescription = "删除",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    tint = MaterialTheme.colorScheme.error.copy(alpha = 0.9f)
                 )
             }
         }
     }
+}
+
+@Composable
+private fun MetaDot() {
+    Box(
+        modifier = Modifier
+            .padding(horizontal = 6.dp)
+            .size(3.dp)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.outline)
+    )
 }
 
 private fun formatDate(time: Long): String {

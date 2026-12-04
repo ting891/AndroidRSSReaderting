@@ -49,6 +49,19 @@ interface ArticleDao {
     )
     fun observeFeedStats(): Flow<List<FeedStat>>
 
+    /** 全库阅读统计：总文章数 / 已读数 / 收藏数，随数据变化自动更新 */
+    @Query(
+        "SELECT COUNT(*) AS total, " +
+            "COALESCE(SUM(CASE WHEN isRead = 1 THEN 1 ELSE 0 END), 0) AS readCount, " +
+            "COALESCE(SUM(CASE WHEN isStarred = 1 THEN 1 ELSE 0 END), 0) AS starredCount " +
+            "FROM articles"
+    )
+    fun observeOverallStats(): Flow<OverallStat>
+
+    /** 清理已读且未收藏的缓存文章，返回删除条数 */
+    @Query("DELETE FROM articles WHERE isRead = 1 AND isStarred = 0")
+    suspend fun clearReadArticles(): Int
+
     @Query("SELECT * FROM articles")
     suspend fun getAll(): List<ArticleEntity>
 
