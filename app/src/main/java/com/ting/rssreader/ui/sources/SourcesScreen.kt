@@ -10,10 +10,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -22,7 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.runtime.Composable
@@ -31,9 +33,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.ting.rssreader.data.local.FeedEntity
 import com.ting.rssreader.ui.feed.EmptyState
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -48,13 +50,27 @@ fun SourcesScreen(
     val uiState by viewModel.uiState.collectAsState()
     var urlInput by remember { mutableStateOf("") }
 
+    uiState.pendingDelete?.let { feed ->
+        AlertDialog(
+            onDismissRequest = { viewModel.cancelRemove() },
+            title = { Text("移除订阅源") },
+            text = { Text("将同时删除「${feed.title}」已缓存的文章，确定移除吗？") },
+            confirmButton = {
+                TextButton(onClick = { viewModel.confirmRemove() }) { Text("移除") }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.cancelRemove() }) { Text("取消") }
+            }
+        )
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("订阅源管理") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "返回")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
                     }
                 }
             )
@@ -68,13 +84,14 @@ fun SourcesScreen(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 OutlinedTextField(
                     value = urlInput,
                     onValueChange = { urlInput = it },
                     modifier = Modifier.weight(1f),
-                    placeholder = { Text("粘贴 RSS 链接，如 https://.../rss.xml") },
+                    placeholder = { Text("粘贴 RSS 链接，如 www.example.com/rss.xml") },
                     singleLine = true
                 )
                 TextButton(
@@ -89,7 +106,22 @@ fun SourcesScreen(
 
             uiState.message?.let { msg ->
                 Spacer(Modifier.height(8.dp))
-                Text(msg, color = MaterialTheme.colorScheme.primary)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        msg,
+                        modifier = Modifier.weight(1f),
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    TextButton(onClick = { viewModel.clearMessage() }) { Text("关闭") }
+                }
+            }
+
+            if (uiState.working) {
+                Spacer(Modifier.height(8.dp))
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
 
             Spacer(Modifier.height(12.dp))
@@ -99,17 +131,17 @@ fun SourcesScreen(
 
             Spacer(Modifier.height(16.dp))
 
-            if (uiState.feeds.isEmpty()) {
+            if (uiState.sources.isEmpty()) {
                 EmptyState(Modifier.fillMaxSize())
             } else {
                 LazyColumn(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    items(uiState.feeds, key = { it.id }) { feed ->
+                    items(uiState.sources, key = { it.feed.id }) { item ->
                         FeedCard(
-                            feed = feed,
-                            onRefresh = { viewModel.refreshFeed(feed.id) },
-                            onDelete = { viewModel.removeFeed(feed) }
+                            item = item,
+                            onRefresh = { viewModel.refreshFeed(item.feed.id) },
+                            onDelete = { viewModel.askRemove(item.feed) }
                         )
                     }
                 }
@@ -120,7 +152,7 @@ fun SourcesScreen(
 
 @Composable
 private fun FeedCard(
-    feed: FeedEntity,
+    item: SourceItem,
     onRefresh: () -> Unit,
     onDelete: () -> Unit
 ) {
@@ -129,22 +161,23 @@ private fun FeedCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp),
-            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(feed.title, style = MaterialTheme.typography.titleMedium)
+                Text(item.feed.title, style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    feed.url,
+                    item.feed.url,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                 )
-                if (feed.lastFetched > 0) {
-                    Text(
-                        "最近刷新：${formatDate(feed.lastFetched)}",
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "已缓存 ${item.total} 篇 · 未读 ${item.unread} 篇" +
+                        if (item.feed.lastFetched > 0) " · 最近刷新 ${formatDate(item.feed.lastFetched)}" else "",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
             }
             IconButton(onClick = onRefresh) {
                 Icon(Icons.Default.Refresh, contentDescription = "刷新该源")
@@ -157,5 +190,5 @@ private fun FeedCard(
 }
 
 private fun formatDate(time: Long): String {
-    return SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(time))
+    return SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(time))
 }

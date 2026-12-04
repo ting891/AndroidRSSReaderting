@@ -41,6 +41,14 @@ interface ArticleDao {
     @Query("SELECT COUNT(*) FROM articles WHERE feedId = :feedId AND isRead = 0")
     suspend fun unreadCount(feedId: Long): Int
 
+    /** 各订阅源的已缓存文章数与未读数，随数据变化自动更新 */
+    @Query(
+        "SELECT feedId AS feedId, COUNT(*) AS total, " +
+            "SUM(CASE WHEN isRead = 0 THEN 1 ELSE 0 END) AS unread " +
+            "FROM articles GROUP BY feedId"
+    )
+    fun observeFeedStats(): Flow<List<FeedStat>>
+
     @Query("SELECT * FROM articles")
     suspend fun getAll(): List<ArticleEntity>
 

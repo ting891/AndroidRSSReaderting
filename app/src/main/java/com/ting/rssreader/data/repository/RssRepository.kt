@@ -5,6 +5,7 @@ import com.google.gson.Gson
 import com.ting.rssreader.data.local.AppDatabase
 import com.ting.rssreader.data.local.ArticleEntity
 import com.ting.rssreader.data.local.FeedEntity
+import com.ting.rssreader.data.local.FeedStat
 import com.ting.rssreader.data.model.ArticleBackup
 import com.ting.rssreader.data.model.BackupDto
 import com.ting.rssreader.data.model.FeedBackup
@@ -19,6 +20,8 @@ class RssRepository(context: Context) {
     private val gson = Gson()
 
     fun observeFeeds(): Flow<List<FeedEntity>> = db.feedDao().observeAll()
+
+    fun observeFeedStats(): Flow<List<FeedStat>> = db.articleDao().observeFeedStats()
 
     fun observeArticles(feedId: Long, unreadOnly: Boolean = false): Flow<List<ArticleEntity>> =
         db.articleDao().observeByFeed(feedId, unreadOnly)
@@ -60,10 +63,11 @@ class RssRepository(context: Context) {
         return Result.success(Unit)
     }
 
-    /** 添加订阅源并立即拉取一次 */
+    /** 添加订阅源并立即拉取一次；缺少协议头时自动补全 https:// */
     suspend fun addFeed(url: String): Result<FeedEntity> {
-        val clean = url.trim()
-        if (clean.isEmpty()) return Result.failure(IllegalArgumentException("链接不能为空"))
+        val raw = url.trim()
+        if (raw.isEmpty()) return Result.failure(IllegalArgumentException("链接不能为空"))
+        val clean = if (raw.startsWith("http://") || raw.startsWith("https://")) raw else "https://$raw"
         if (db.feedDao().countByUrl(clean) > 0) return Result.failure(IllegalStateException("已订阅该源"))
 
         val xml = fetcher.fetchXml(clean) ?: return Result.failure(Exception("网络请求失败"))
@@ -95,7 +99,11 @@ class RssRepository(context: Context) {
             ?: Result.failure(Exception("保存失败"))
     }
 
-    suspend fun removeFeed(feed: FeedEntity) = db.feedDao().delete(feed)
+    /** 移除订阅源，同时清理其缓存文章，避免留下孤儿数据 */
+    suspend fun removeFeed(feed: FeedEntity) {
+        db.articleDao().deleteByFeed(feed.id)
+        db.feedDao().delete(feed)
+    }
 
     suspend fun markRead(articleId: Long) = db.articleDao().markRead(articleId)
 
