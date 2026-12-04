@@ -1,5 +1,7 @@
 package com.ting.rssreader.ui.sources
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -49,6 +51,14 @@ fun SourcesScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     var urlInput by remember { mutableStateOf("") }
+
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri -> uri?.let { viewModel.importOpml(it) } }
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/xml")
+    ) { uri -> uri?.let { viewModel.exportOpml(it) } }
 
     uiState.pendingDelete?.let { feed ->
         AlertDialog(
@@ -125,6 +135,24 @@ fun SourcesScreen(
             }
 
             Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    onClick = {
+                        importLauncher.launch(arrayOf("text/xml", "application/xml", "text/plain", "*/*"))
+                    }
+                ) {
+                    Text("导入 OPML")
+                }
+                OutlinedButton(
+                    onClick = {
+                        exportLauncher.launch("${OPML_FILE_NAME}")
+                    }
+                ) {
+                    Text("导出 OPML")
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
             OutlinedButton(onClick = { viewModel.exportBackup() }) {
                 Text("导出备份 JSON（供备份模块使用）")
             }
@@ -192,3 +220,5 @@ private fun FeedCard(
 private fun formatDate(time: Long): String {
     return SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(time))
 }
+
+private const val OPML_FILE_NAME = "rss-subscriptions.opml"

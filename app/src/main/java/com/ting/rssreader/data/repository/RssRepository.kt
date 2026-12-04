@@ -2,6 +2,7 @@ package com.ting.rssreader.data.repository
 
 import android.content.Context
 import com.google.gson.Gson
+import com.ting.rssreader.data.format.Opml
 import com.ting.rssreader.data.local.AppDatabase
 import com.ting.rssreader.data.local.ArticleEntity
 import com.ting.rssreader.data.local.FeedEntity
@@ -147,6 +148,21 @@ class RssRepository(context: Context) {
         val file = java.io.File(dir, "backup.json")
         file.writeText(exportBackupJson(), Charsets.UTF_8)
         return file
+    }
+
+    /** 导出订阅列表为 OPML 文本 */
+    suspend fun exportOpml(): String = Opml.format(db.feedDao().getAll())
+
+    /** 导入 OPML：逐个订阅，返回成功条数与失败条数 */
+    suspend fun importOpml(text: String): Result<Pair<Int, Int>> = runCatching {
+        val entries = Opml.parse(text)
+        require(entries.isNotEmpty()) { "未在文件中找到订阅源" }
+        var added = 0
+        var failed = 0
+        entries.forEach { entry ->
+            if (addFeed(entry.url).isSuccess) added++ else failed++
+        }
+        added to failed
     }
 
     /** 从备份 JSON 恢复，返回导入文章数 */

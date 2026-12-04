@@ -108,4 +108,40 @@ class SourcesViewModel(app: Application) : AndroidViewModel(app) {
     fun clearMessage() {
         message.value = null
     }
+
+    /** 从系统文件选择器选中的 OPML 文件批量导入订阅源 */
+    fun importOpml(uri: android.net.Uri) {
+        viewModelScope.launch {
+            working.value = true
+            val text = runCatching {
+                getApplication<Application>().contentResolver
+                    .openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    ?: throw IllegalStateException("无法读取文件")
+            }
+            text.onSuccess { content ->
+                repo.importOpml(content)
+                    .onSuccess { (added, failed) ->
+                        message.value = "导入完成：新增 $added 个源" +
+                            if (failed > 0) "，$failed 个失败" else ""
+                    }
+                    .onFailure { message.value = "导入失败：${it.message ?: "未知错误"}" }
+            }.onFailure { message.value = "读取失败：${it.message ?: "未知错误"}" }
+            working.value = false
+        }
+    }
+
+    /** 把当前订阅列表导出为 OPML 文件，写入用户选择的位置 */
+    fun exportOpml(uri: android.net.Uri) {
+        viewModelScope.launch {
+            working.value = true
+            runCatching {
+                val content = repo.exportOpml()
+                getApplication<Application>().contentResolver.openOutputStream(uri)?.use {
+                    it.write(content.toByteArray(Charsets.UTF_8))
+                } ?: throw IllegalStateException("无法写入文件")
+            }.onSuccess { message.value = "OPML 已导出" }
+                .onFailure { message.value = "导出失败：${it.message ?: "未知错误"}" }
+            working.value = false
+        }
+    }
 }
