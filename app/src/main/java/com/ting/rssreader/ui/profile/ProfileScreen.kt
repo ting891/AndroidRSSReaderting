@@ -1,5 +1,6 @@
 package com.ting.rssreader.ui.profile
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -52,15 +53,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ting.rssreader.R
+import com.ting.rssreader.data.repository.DailyRead
 import com.ting.rssreader.data.settings.UserSettings
 import com.ting.rssreader.ui.theme.brandGradient
 
@@ -78,6 +87,7 @@ fun ProfileScreen(
     val online by viewModel.online.collectAsState()
     val checking by viewModel.checking.collectAsState()
     val message by viewModel.message.collectAsState()
+    val dailyReads by viewModel.dailyReads.collectAsState()
 
     var showEditName by remember { mutableStateOf(false) }
     var showClearConfirm by remember { mutableStateOf(false) }
@@ -125,6 +135,18 @@ fun ProfileScreen(
             feedCount = feedCount,
             onEditName = { showEditName = true }
         )
+
+        Spacer(Modifier.height(14.dp))
+
+        // 阅读统计：近 7 天每日阅读量，纯 Compose Canvas 手绘
+        SectionCard(title = "阅读统计") {
+            ReadChart(
+                data = dailyReads,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp)
+            )
+        }
 
         Spacer(Modifier.height(14.dp))
 
@@ -556,4 +578,123 @@ private fun NicknameDialog(
             TextButton(onClick = onDismiss) { Text("取消") }
         }
     )
+}
+
+/**
+ * 近 7 天阅读量柱状图：用 Canvas 直接绘制，不依赖第三方图表库。
+ * 柱子高度按当天最大值归一化，末位（今天）用强调色区分。
+ */
+@Composable
+private fun ReadChart(data: List<DailyRead>, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val labelStyle = MaterialTheme.typography.labelSmall
+    val textMeasurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+
+    val total = data.sumOf { it.count }
+    val maxCount = (data.maxOfOrNull { it.count } ?: 0).coerceAtLeast(1)
+    val avg = if (data.isEmpty()) 0f else total.toFloat() / data.size
+    val activeDays = data.count { it.count > 0 }
+
+    Column(modifier) {
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(
+                text = "近 7 天共读 $total 篇",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold
+            )
+            Spacer(Modifier.weight(1f))
+            Text(
+                text = "日均 ${"%.1f".format(avg)} 篇 · 活跃 $activeDays 天",
+                style = MaterialTheme.typography.labelMedium,
+                color = scheme.onSurfaceVariant
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(132.dp)
+        ) {
+            val labelHeight = with(density) { 18.dp.toPx() }
+            val topPad = with(density) { 14.dp.toPx() }
+            val chartBottom = size.height - labelHeight
+            val chartHeight = chartBottom - topPad
+
+            // 三条横向参考线
+            for (i in 0..3) {
+                val y = chartBottom - chartHeight * i / 3f
+                drawLine(
+                    color = scheme.outlineVariant.copy(alpha = 0.45f),
+                    start = Offset(0f, y),
+                    end = Offset(size.width, y),
+                    strokeWidth = with(density) { 0.8.dp.toPx() }
+                )
+            }
+
+            if (data.isEmpty()) return@Canvas
+            val slot = size.width / data.size
+            val barWidth = slot * 0.44f
+            val radius = barWidth / 2f
+
+            data.forEachIndexed { index, item ->
+                val isToday = index == data.lastIndex
+                val ratio = item.count.toFloat() / maxCount
+                val barHeight = chartHeight * ratio
+                val left = slot * index + (slot - barWidth) / 2f
+                val top = chartBottom - barHeight
+
+                if (barHeight > 0f) {
+                    drawRoundRect(
+                        color = if (isToday) scheme.secondary else scheme.primary.copy(alpha = 0.80f),
+                        topLeft = Offset(left, top),
+                        size = Size(barWidth, barHeight),
+                        cornerRadius = CornerRadius(radius, radius)
+                    )
+                    // 柱顶数字
+                    val countLayout = textMeasurer.measure(
+                        text = AnnotatedString(item.count.toString()),
+                        style = labelStyle.copy(
+                            fontSize = 9.sp,
+                            color = if (isToday) scheme.secondary else scheme.onSurfaceVariant
+                        )
+                    )
+                    drawText(
+                        textLayoutResult = countLayout,
+                        topLeft = Offset(
+                            left + barWidth / 2f - countLayout.size.width / 2f,
+                            top - countLayout.size.height - with(density) { 3.dp.toPx() }
+                        )
+                    )
+                }
+
+                // 底部日期标签
+                val dayLabel = if (isToday) "今天" else "周" + "一二三四五六日"[item.date.dayOfWeek.value - 1]
+                val dayLayout = textMeasurer.measure(
+                    text = AnnotatedString(dayLabel),
+                    style = labelStyle.copy(
+                        fontSize = 10.sp,
+                        color = if (isToday) scheme.secondary else scheme.onSurfaceVariant
+                    )
+                )
+                drawText(
+                    textLayoutResult = dayLayout,
+                    topLeft = Offset(
+                        left + barWidth / 2f - dayLayout.size.width / 2f,
+                        chartBottom + with(density) { 4.dp.toPx() }
+                    )
+                )
+            }
+        }
+
+        if (total == 0) {
+            Text(
+                text = "还没有阅读记录，打开文章后这里会生成图表",
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 6.dp)
+            )
+        }
+    }
 }

@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.ting.rssreader.RssApp
 import com.ting.rssreader.data.local.OverallStat
+import com.ting.rssreader.data.repository.DailyRead
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -45,6 +46,10 @@ class ProfileViewModel(app: Application) : AndroidViewModel(app) {
     val feedCount: StateFlow<Int> = repo.observeFeeds()
         .map { it.size }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+
+    /** 近 7 天每日阅读量，驱动「我的」页柱状图 */
+    val dailyReads: StateFlow<List<DailyRead>> = repo.observeDailyReads(7)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()

@@ -32,5 +32,7 @@ data class ArticleEntity(
     /** 文章封面图地址，来自 enclosure / media:content / 正文首个 img，可能为空 */
     val imageUrl: String = "",
     val isRead: Boolean = false,
+    /** 标记为已读的时间戳，用于「我的」页阅读统计；未读为 0 */
+    val readAt: Long = 0L,
     val isStarred: Boolean = false
 )

@@ -28,12 +28,16 @@ interface ArticleDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(articles: List<ArticleEntity>)
 
-    @Query("UPDATE articles SET isRead = 1 WHERE id = :id")
-    suspend fun markRead(id: Long)
+    @Query("UPDATE articles SET isRead = 1, readAt = :at WHERE id = :id")
+    suspend fun markRead(id: Long, at: Long)
 
     /** feedId = 0 表示全部订阅源 */
-    @Query("UPDATE articles SET isRead = 1 WHERE (:feedId = 0 OR feedId = :feedId)")
-    suspend fun markAllRead(feedId: Long)
+    @Query("UPDATE articles SET isRead = 1, readAt = :at WHERE (:feedId = 0 OR feedId = :feedId) AND isRead = 0")
+    suspend fun markAllRead(feedId: Long, at: Long)
+
+    /** 近 N 天产生过阅读行为的时间戳，交给上层按本地时区分组统计 */
+    @Query("SELECT readAt FROM articles WHERE isRead = 1 AND readAt >= :since ORDER BY readAt")
+    fun observeReadTimesSince(since: Long): Flow<List<Long>>
 
     @Query("UPDATE articles SET isStarred = :starred WHERE id = :id")
     suspend fun toggleStar(id: Long, starred: Boolean)

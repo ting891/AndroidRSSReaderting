@@ -13,6 +13,10 @@ import com.ting.rssreader.data.model.BackupDto
 import com.ting.rssreader.data.model.FeedBackup
 import com.ting.rssreader.data.remote.RssFetcher
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
+/** 单日阅读量，用于「我的」页柱状图 */
+data class DailyRead(val date: java.time.LocalDate, val count: Int)
 
 class RssRepository(context: Context) {
 
@@ -115,9 +119,29 @@ class RssRepository(context: Context) {
         db.feedDao().delete(feed)
     }
 
-    suspend fun markRead(articleId: Long) = db.articleDao().markRead(articleId)
+    suspend fun markRead(articleId: Long) =
+        db.articleDao().markRead(articleId, System.currentTimeMillis())
 
-    suspend fun markAllRead(feedId: Long) = db.articleDao().markAllRead(feedId)
+    suspend fun markAllRead(feedId: Long) =
+        db.articleDao().markAllRead(feedId, System.currentTimeMillis())
+
+    /** 近 [days] 天的每日阅读量，按本地时区分到自然日，返回从最早到今天的有序列表 */
+    fun observeDailyReads(days: Int = 7): Flow<List<DailyRead>> {
+        val zone = java.time.ZoneId.systemDefault()
+        val today = java.time.LocalDate.now(zone)
+        val start = today.minusDays((days - 1).toLong())
+        val since = start.atStartOfDay(zone).toInstant().toEpochMilli()
+
+        return db.articleDao().observeReadTimesSince(since).map { times ->
+            val counted = times.groupingBy {
+                java.time.Instant.ofEpochMilli(it).atZone(zone).toLocalDate()
+            }.eachCount()
+            (0 until days).map { offset ->
+                val date = start.plusDays(offset.toLong())
+                DailyRead(date, counted[date] ?: 0)
+            }
+        }
+    }
 
     suspend fun toggleStar(articleId: Long, starred: Boolean) =
         db.articleDao().toggleStar(articleId, starred)
@@ -175,8 +199,7 @@ class RssRepository(context: Context) {
     }
 
     /** 从备份 JSON 恢复，返回导入文章数 */
-    suspend fun importBackupJson(json: String): Result<Int> = runCatching {
-        val dto = gson.fromJson(json, BackupDto::class.java)
+    suspend fun importBackupJson(json: String): Result<Int> = runCatching {        val dto = gson.fromJson(json, BackupDto::class.java)
         val idMap = mutableMapOf<Long, Long>()
         dto.feeds.forEach { fb ->
             val existing = db.feedDao().getByUrl(fb.url)
